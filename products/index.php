@@ -2,7 +2,18 @@
 <?php
 
 // CORS settings
-header("Access-Control-Allow-Origin: http://localhost:3000");
+$allowedOrigins = [
+    "http://localhost:3000",
+    "http://192.168.1.27:3000"
+];
+
+$origin = $_SERVER["HTTP_ORIGIN"] ?? "";
+
+if (in_array($origin, $allowedOrigins, true)) {
+    header("Access-Control-Allow-Origin: " . $origin);
+    header("Vary: Origin");
+}
+
 header("Access-Control-Allow-Methods: GET, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
 header("Content-Type: application/json; charset=UTF-8");
@@ -28,7 +39,7 @@ try {
             image,
             tag
         FROM products
-        ORDER BY id ASC
+        ORDER BY id DESC
     ");
 
     $products = $stmt->fetchAll();
