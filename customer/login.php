@@ -24,7 +24,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 require_once __DIR__ . "/../config/db.php";
 
-// Use a separate session cookie for customers
+// Customer session
 session_name("BELLE_BLOOM_CUSTOMER_SESSION");
 
 session_set_cookie_params([
@@ -60,7 +60,7 @@ if (!is_array($data)) {
     sendResponse(false, "Invalid request data.", 400);
 }
 
-// Get login details
+// Login details
 $email = strtolower(trim($data["email"] ?? ""));
 $password = $data["password"] ?? "";
 
@@ -75,7 +75,7 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
 try {
 
-    // Find customer by email
+    // Find customer
     $stmt = $pdo->prepare(
         "SELECT id, name, email, password_hash
          FROM customers
@@ -102,6 +102,17 @@ try {
     $_SESSION["customer_id"] = $customer["id"];
     $_SESSION["customer_name"] = $customer["name"];
     $_SESSION["customer_email"] = $customer["email"];
+
+    // Record successful login activity
+    $activity = $pdo->prepare(
+        "INSERT INTO customer_activity (customer_id, activity_type)
+         VALUES (:customer_id, :activity_type)"
+    );
+
+    $activity->execute([
+        ":customer_id" => $customer["id"],
+        ":activity_type" => "login"
+    ]);
 
     // Return customer details without password hash
     sendResponse(

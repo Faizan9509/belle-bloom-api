@@ -66,6 +66,7 @@ if (strlen($password) > 72) {
 }
 
 try {
+
     // Check whether email already exists
     $check = $pdo->prepare(
         "SELECT id FROM customers WHERE email = :email LIMIT 1"
@@ -82,6 +83,9 @@ try {
     // Hash password securely
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
+    // Start transaction
+    $pdo->beginTransaction();
+
     // Insert customer
     $stmt = $pdo->prepare(
         "INSERT INTO customers (name, email, password_hash)
@@ -94,9 +98,35 @@ try {
         ":password_hash" => $passwordHash
     ]);
 
-    sendResponse(true, "Registration successful. You can now log in.", 201);
+    // Get newly created customer ID
+    $customerId = $pdo->lastInsertId();
+
+    // Record registration activity
+    $activity = $pdo->prepare(
+        "INSERT INTO customer_activity (customer_id, activity_type)
+         VALUES (:customer_id, :activity_type)"
+    );
+
+    $activity->execute([
+        ":customer_id" => $customerId,
+        ":activity_type" => "registration"
+    ]);
+
+    // Save both operations
+    $pdo->commit();
+
+    sendResponse(
+        true,
+        "Registration successful. You can now log in.",
+        201
+    );
 
 } catch (PDOException $e) {
+
+    // Roll back if any database operation fails
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
 
     // Handle duplicate email safely
     if ($e->getCode() === "23000") {
